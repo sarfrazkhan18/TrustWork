@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../models/user_models.dart';
+import '../../reviews/views/reviews_screen.dart';
+import '../../employer/views/saved_workers_screen.dart';
 
 class WorkerDetailScreen extends StatelessWidget {
   final WorkerProfile workerProfile;
@@ -37,8 +40,7 @@ class WorkerDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
+      body: CustomScrollView(        slivers: [
           // App Bar with Profile Header
           SliverAppBar(
             expandedHeight: 280,
@@ -121,6 +123,10 @@ class WorkerDetailScreen extends StatelessWidget {
                                 ))
                             .toList(),
                       ),
+                      const SizedBox(height: 8),
+                      // Trusted Badge Display
+                      if (workerProfile.hasTrustedBadge)
+                        _buildTrustedBadge(workerProfile.trustedBadge),
                     ],
                   ),
                 ),
@@ -328,6 +334,16 @@ class WorkerDetailScreen extends StatelessWidget {
                                       fontSize: 12,
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    onPressed: () {
+                                      Get.to(() => ReviewsScreen(
+                                        workerId: workerProfile.userId,
+                                        workerName: workerProfile.userId,
+                                      ));
+                                    },
+                                    child: const Text('View All'),
+                                  ),
                                 ],
                               ),
                             ],
@@ -408,6 +424,38 @@ class WorkerDetailScreen extends StatelessWidget {
         child: SafeArea(
           child: Row(
             children: [
+              // Save to List
+              IconButton(
+                onPressed: () async {
+                  try {
+                    final userId = FirebaseAuth.instance.currentUser?.uid;
+                    if (userId != null) {
+                      await SavedWorkersService.saveWorker(
+                        employerId: userId,
+                        workerId: workerProfile.userId,
+                      );
+                      Get.snackbar(
+                        'Saved',
+                        'Worker added to your saved list',
+                        snackPosition: SnackPosition.BOTTOM,
+                        backgroundColor: AppColors.success,
+                        colorText: Colors.white,
+                      );
+                    }
+                  } catch (e) {
+                    Get.snackbar(
+                      'Error',
+                      'Failed to save worker',
+                      snackPosition: SnackPosition.BOTTOM,
+                      backgroundColor: AppColors.error,
+                      colorText: Colors.white,
+                    );
+                  }
+                },
+                icon: const Icon(Icons.favorite_border),
+                color: AppColors.error,
+                tooltip: 'Save to List',
+              ),
               // WhatsApp
               Expanded(
                 child: OutlinedButton.icon(
@@ -442,6 +490,55 @@ class WorkerDetailScreen extends StatelessWidget {
     return AppColors.error;
   }
 }
+
+  Widget _buildTrustedBadge(String badge) {
+    Color color;
+    IconData icon;
+    String label;
+
+    switch (badge) {
+      case 'premium':
+        color = AppColors.accent;
+        icon = Icons.workspace_premium;
+        label = 'Premium Worker';
+        break;
+      case 'trusted':
+        color = AppColors.success;
+        icon = Icons.verified;
+        label = 'Trusted Worker';
+        break;
+      case 'verified':
+        color = AppColors.info;
+        icon = Icons.verified_outlined;
+        label = 'Verified Worker';
+        break;
+      default:
+        return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 16),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
 class _VerificationBadge extends StatelessWidget {
   final IconData icon;

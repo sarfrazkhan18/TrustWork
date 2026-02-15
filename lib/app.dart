@@ -5,10 +5,20 @@ import 'package:get/get.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'core/services/auth_service.dart';
+import 'core/services/storage_service.dart';
+import 'core/translations/app_translations.dart';
 import 'features/auth/views/splash_screen.dart';
 
 class TrustWorkApp extends StatelessWidget {
   const TrustWorkApp({super.key});
+
+  Locale _getLocale() {
+    final language = StorageService.getLanguage();
+    if (language == 'ur') {
+      return const Locale('ur', 'PK');
+    }
+    return const Locale('en', 'US');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +33,12 @@ class TrustWorkApp extends StatelessWidget {
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.light,
 
-      // Localization
-      locale: const Locale('en', 'US'),
+      // Translations
+      translations: AppTranslations(),
+      locale: _getLocale(),
       fallbackLocale: const Locale('en', 'US'),
+
+      // Localization
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

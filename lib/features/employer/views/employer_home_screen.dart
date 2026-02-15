@@ -6,6 +6,10 @@ import '../../../core/services/auth_service.dart';
 import '../../../models/user_models.dart';
 import '../../auth/views/phone_auth_screen.dart';
 import '../../worker/views/worker_detail_screen.dart';
+import 'employer_profile_screen.dart';
+import 'post_job_screen.dart';
+import 'saved_workers_screen.dart';
+import '../../settings/views/settings_screen.dart';
 
 class EmployerHomeScreen extends StatefulWidget {
   const EmployerHomeScreen({super.key});
@@ -95,6 +99,18 @@ class _EmployerHomeScreenState extends State<EmployerHomeScreen> {
                         Row(
                           children: [
                             IconButton(
+                              onPressed: () {
+                                Get.to(() => const SettingsScreen());
+                              },
+                              icon: const Icon(Icons.settings_outlined),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                Get.to(() => const EmployerProfileScreen());
+                              },
+                              icon: const Icon(Icons.person_outline),
+                            ),
+                            IconButton(
                               onPressed: () {},
                               icon: const Icon(Icons.notifications_outlined),
                             ),
@@ -112,15 +128,38 @@ class _EmployerHomeScreenState extends State<EmployerHomeScreen> {
                     const SizedBox(height: 16),
 
                     // Search Bar
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search for "Plumber", "Driver"...',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: IconButton(
-                          onPressed: () {},
-                          icon: const Icon(Icons.tune),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            decoration: InputDecoration(
+                              hintText: 'Search for "Plumber", "Driver"...',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: IconButton(
+                                onPressed: () {},
+                                icon: const Icon(Icons.tune),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                          ),
+                          child: IconButton(
+                            onPressed: () {
+                              Get.to(() => const SavedWorkersScreen());
+                            },
+                            icon: const Icon(
+                              Icons.favorite,
+                              color: Colors.white,
+                            ),
+                            tooltip: 'Saved Workers',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -440,6 +479,16 @@ class _WorkerCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+      // Floating Action Button to Post Jobs
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Get.to(() => const PostJobScreen()),
+        backgroundColor: AppColors.primary,
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: const Text(
+          'Post Job',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
     );

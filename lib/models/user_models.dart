@@ -1,4 +1,4 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class UserModel {
   final String id;
@@ -47,16 +47,146 @@ class UserModel {
     };
   }
 
-  factory UserModel.fromSupabase(User user) {
+  factory UserModel.fromFirebase(User user) {
     return UserModel(
-      id: user.id,
-      phoneNumber: user.phone ?? '',
+      id: user.uid,
+      phoneNumber: user.phoneNumber ?? '',
       role: 'employer', // Default, will be updated
-      fullName: user.userMetadata?['full_name'] as String?,
-      profileImageUrl: user.userMetadata?['avatar_url'] as String?,
-      languagePref: user.userMetadata?['language_pref'] as String? ?? 'en',
+      fullName: null,
+      profileImageUrl: null,
+      languagePref: 'en',
       isActive: true,
-      createdAt: user.createdAt,
+      createdAt: user.metadata.creationTime ?? DateTime.now(),
+    );
+  }
+}
+
+class EmployerProfile {
+  final String id;
+  final String userId;
+  final String? companyName;
+  final String? companyDescription;
+  final String city;
+  final String? area;
+  final String? fullAddress;
+  final double? latitude;
+  final double? longitude;
+  final String? profileImageUrl;
+  final bool isVerified;
+  final DateTime? verifiedAt;
+  final int totalJobsPosted;
+  final int totalWorkersHired;
+  final double averageRating;
+  final int totalReviews;
+  final DateTime createdAt;
+  final DateTime? updatedAt;
+
+  EmployerProfile({
+    required this.id,
+    required this.userId,
+    this.companyName,
+    this.companyDescription,
+    required this.city,
+    this.area,
+    this.fullAddress,
+    this.latitude,
+    this.longitude,
+    this.profileImageUrl,
+    this.isVerified = false,
+    this.verifiedAt,
+    this.totalJobsPosted = 0,
+    this.totalWorkersHired = 0,
+    this.averageRating = 0.0,
+    this.totalReviews = 0,
+    required this.createdAt,
+    this.updatedAt,
+  });
+
+  factory EmployerProfile.fromMap(Map<String, dynamic> map) {
+    return EmployerProfile(
+      id: map['id'] as String,
+      userId: map['user_id'] as String,
+      companyName: map['company_name'] as String?,
+      companyDescription: map['company_description'] as String?,
+      city: map['city'] as String? ?? '',
+      area: map['area'] as String?,
+      fullAddress: map['full_address'] as String?,
+      latitude: map['latitude'] != null ? (map['latitude'] as num).toDouble() : null,
+      longitude: map['longitude'] != null ? (map['longitude'] as num).toDouble() : null,
+      profileImageUrl: map['profile_image_url'] as String?,
+      isVerified: map['is_verified'] as bool? ?? false,
+      verifiedAt: map['verified_at'] != null ? DateTime.parse(map['verified_at'] as String) : null,
+      totalJobsPosted: map['total_jobs_posted'] as int? ?? 0,
+      totalWorkersHired: map['total_workers_hired'] as int? ?? 0,
+      averageRating: map['average_rating'] != null ? (map['average_rating'] as num).toDouble() : 0.0,
+      totalReviews: map['total_reviews'] as int? ?? 0,
+      createdAt: DateTime.parse(map['created_at'] as String),
+      updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at'] as String) : null,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'user_id': userId,
+      'company_name': companyName,
+      'company_description': companyDescription,
+      'city': city,
+      'area': area,
+      'full_address': fullAddress,
+      'latitude': latitude,
+      'longitude': longitude,
+      'profile_image_url': profileImageUrl,
+      'is_verified': isVerified,
+      'verified_at': verifiedAt?.toIso8601String(),
+      'total_jobs_posted': totalJobsPosted,
+      'total_workers_hired': totalWorkersHired,
+      'average_rating': averageRating,
+      'total_reviews': totalReviews,
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt?.toIso8601String(),
+    };
+  }
+
+  EmployerProfile copyWith({
+    String? id,
+    String? userId,
+    String? companyName,
+    String? companyDescription,
+    String? city,
+    String? area,
+    String? fullAddress,
+    double? latitude,
+    double? longitude,
+    String? profileImageUrl,
+    bool? isVerified,
+    DateTime? verifiedAt,
+    int? totalJobsPosted,
+    int? totalWorkersHired,
+    double? averageRating,
+    int? totalReviews,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return EmployerProfile(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      companyName: companyName ?? this.companyName,
+      companyDescription: companyDescription ?? this.companyDescription,
+      city: city ?? this.city,
+      area: area ?? this.area,
+      fullAddress: fullAddress ?? this.fullAddress,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      isVerified: isVerified ?? this.isVerified,
+      verifiedAt: verifiedAt ?? this.verifiedAt,
+      totalJobsPosted: totalJobsPosted ?? this.totalJobsPosted,
+      totalWorkersHired: totalWorkersHired ?? this.totalWorkersHired,
+      averageRating: averageRating ?? this.averageRating,
+      totalReviews: totalReviews ?? this.totalReviews,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 }
@@ -131,6 +261,24 @@ class WorkerProfile {
   bool get isPhoneVerified => phoneVerifiedAt != null;
   bool get isCnicVerified => cnicVerifiedAt != null;
   bool get isPoliceCleared => policeCheckStatus == 'approved';
+  
+  /// Trusted Badge Levels:
+  /// - 'none': No verification
+  /// - 'verified': Phone & CNIC verified
+  /// - 'trusted': Phone, CNIC & Police check passed
+  /// - 'premium': Highest trust score (80+) with 5+ jobs completed
+  String get trustedBadge {
+    if (trustScore >= 80 && jobsCompleted >= 5 && isPoliceCleared) {
+      return 'premium';
+    } else if (isPhoneVerified && isCnicVerified && isPoliceCleared) {
+      return 'trusted';
+    } else if (isPhoneVerified || isCnicVerified) {
+      return 'verified';
+    }
+    return 'none';
+  }
+
+  bool get hasTrustedBadge => trustedBadge != 'none';
 
   factory WorkerProfile.fromMap(Map<String, dynamic> map) {
     return WorkerProfile(

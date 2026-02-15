@@ -1,15 +1,23 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../constants/app_constants.dart';
 import 'storage_service.dart';
 
 class AuthService extends GetxService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseStorage _storage = FirebaseStorage.instance;
 
   final Rx<User?> currentUser = Rx<User?>(null);
   final RxBool isLoading = false.obs;
   final RxString error = ''.obs;
   final RxString userRole = ''.obs;
+  
+  // For OTP verification
+  String? _verificationId;
+  int? _resendToken;
 
   @override
   void onInit() {
@@ -17,18 +25,18 @@ class AuthService extends GetxService {
     _checkCurrentUser();
 
     // Listen to auth changes
-    _supabase.auth.onAuthStateChange.listen((event) {
-      currentUser.value = event.session?.user;
-      if (event.session?.user != null) {
+    _auth.authStateChanges().listen((user) {
+      currentUser.value = user;
+      if (user != null) {
         _loadUserRole();
       }
     });
   }
 
   void _checkCurrentUser() {
-    final session = _supabase.auth.currentSession;
-    if (session?.user != null) {
-      currentUser.value = session!.user;
+    final user = _auth.currentUser;
+    if (user != null) {
+      currentUser.value = user;
       _loadUserRole();
     }
   }
@@ -37,18 +45,21 @@ class AuthService extends GetxService {
     if (currentUser.value == null) return;
 
     try {
-      final response = await _supabase
-          .from('users')
-          .select('role')
-          .eq('id', currentUser.value!.id)
-          .single();
+      final doc = await _firestore
+          .collection('users')
+          .doc(currentUser.value!.uid)
+          .get();
 
-      userRole.value = response['role'] ?? '';
+      if (doc.exists) {
+        userRole.value = doc.data()?['role'] ?? '';
+      }
     } catch (e) {
       // User might not have a role yet
     }
   }
 
+  /// Send OTP to the given phone number
+  /// Format: Pakistan numbers should start with +92
   Future<bool> sendOTP(String phoneNumber) async {
     isLoading.value = true;
     error.value = '';
@@ -64,13 +75,26 @@ class AuthService extends GetxService {
         }
       }
 
-      await _supabase.auth.signInWithOtp(
-        phone: formattedPhone,
-        options: OtpOptions(
-          channel: OtpChannel.sms,
-        ),
+      await _auth.verifyPhoneNumber(
+        phoneNumber: formattedPhone,
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          // Auto-sign in on Android
+          await _auth.signInWithCredential(credential);
+        },
+        verificationFailed: (FirebaseAuthException e) {
+          error.value = e.message ?? 'Verification failed';
+        },
+        codeSent: (String verificationId, int? resendToken) {
+          _verificationId = verificationId;
+          _resendToken = resendToken;
+        },
+        codeAutoRetrievalTimeout: (String verificationId) {
+          _verificationId = verificationId;
+        },
       );
 
+      // Wait a bit for codeSent callback
+      await Future.delayed(const Duration(seconds: 2));
       isLoading.value = false;
       return true;
     } catch (e) {
@@ -80,11 +104,18 @@ class AuthService extends GetxService {
     }
   }
 
+  /// Verify the OTP code
   Future<bool> verifyOTP(String phoneNumber, String code) async {
     isLoading.value = true;
     error.value = '';
 
     try {
+      if (_verificationId == null) {
+        error.value = 'Please request a new code';
+        isLoading.value = false;
+        return false;
+      }
+
       // Format phone number
       String formattedPhone = phoneNumber;
       if (!phoneNumber.startsWith('+92')) {
@@ -95,15 +126,18 @@ class AuthService extends GetxService {
         }
       }
 
-      final response = await _supabase.auth.verifyOTP(
-        phone: formattedPhone,
-        token: code,
+      // Create credential with the code
+      final credential = PhoneAuthProvider.credential(
+        verificationId: _verificationId!,
+        smsCode: code,
       );
 
+      final result = await _auth.signInWithCredential(credential);
+      
       isLoading.value = false;
 
-      if (response.session != null) {
-        currentUser.value = response.user;
+      if (result.user != null) {
+        currentUser.value = result.user;
         return true;
       }
 
@@ -116,6 +150,7 @@ class AuthService extends GetxService {
     }
   }
 
+  /// Create or update user profile in Firestore
   Future<bool> createUserProfile({
     required String role,
     String? fullName,
@@ -126,28 +161,30 @@ class AuthService extends GetxService {
     error.value = '';
 
     try {
-      // Check if user exists
-      final existing = await _supabase
-          .from('users')
-          .select('id')
-          .eq('id', currentUser.value!.id)
-          .maybeSingle();
+      final userId = currentUser.value!.uid;
+      final phoneNumber = currentUser.value!.phone ?? '';
 
-      if (existing == null) {
+      // Check if user exists
+      final docRef = _firestore.collection('users').doc(userId);
+      final doc = await docRef.get();
+
+      if (!doc.exists) {
         // Create new user record
-        await _supabase.from('users').insert({
-          'id': currentUser.value!.id,
-          'phone_number': currentUser.value!.phone,
+        await docRef.set({
+          'id': userId,
+          'phone_number': phoneNumber,
           'role': role,
           'full_name': fullName,
           'language_pref': StorageService.getLanguage(),
+          'is_active': true,
+          'created_at': FieldValue.serverTimestamp(),
         });
       } else {
         // Update existing user
-        await _supabase
-            .from('users')
-            .update({'role': role, 'full_name': fullName})
-            .eq('id', currentUser.value!.id);
+        await docRef.update({
+          'role': role,
+          'full_name': fullName,
+        });
       }
 
       userRole.value = role;
@@ -160,12 +197,46 @@ class AuthService extends GetxService {
     }
   }
 
+  /// Sign out the current user
   Future<void> signOut() async {
-    await _supabase.auth.signOut();
+    await _auth.signOut();
     currentUser.value = null;
     userRole.value = '';
     StorageService.clearAll();
   }
+
+  /// Get user data from Firestore
+  Future<Map<String, dynamic>?> getUserData(String userId) async {
+    try {
+      final doc = await _firestore.collection('users').doc(userId).get();
+      return doc.data();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// Update user data in Firestore
+  Future<bool> updateUserData(String userId, Map<String, dynamic> data) async {
+    try {
+      await _firestore.collection('users').doc(userId).update(data);
+      return true;
+    } catch (e) {
+      error.value = e.toString();
+      return false;
+    }
+  }
+
+  /// Get reference to Firestore collection
+  CollectionReference get usersCollection => _firestore.collection('users');
+  
+  /// Get reference to worker profiles collection
+  CollectionReference get workerProfilesCollection => _firestore.collection('worker_profiles');
+  
+  /// Get reference to reviews collection
+  CollectionReference get reviewsCollection => _firestore.collection('reviews');
+  
+  /// Get reference to storage
+  Reference get storageRef => _storage.ref();
 
   bool get isLoggedIn => currentUser.value != null;
   bool get isEmployer => userRole.value == 'employer';
