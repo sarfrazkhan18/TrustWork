@@ -3,29 +3,126 @@ import 'package:flutter/material.dart';
 class AppColors {
   // Primary Colors
   static const Color primary = Color(0xFF1A237E); // Trust Blue
+  static const Color primaryLight = Color(0xFF534BAE);
+  static const Color primaryDark = Color(0xFF000051);
+  
+  // Secondary Colors
   static const Color secondary = Color(0xFF009688); // Emerald Green
+  static const Color secondaryLight = Color(0xFF52C7B8);
+  static const Color secondaryDark = Color(0xFF00675B);
+  
+  // Accent Colors
   static const Color accent = Color(0xFFFF9800); // Orange
+  static const Color accentLight = Color(0xFFFFC947);
+  static const Color accentDark = Color(0xFFC66900);
 
   // Background Colors
   static const Color background = Color(0xFFFFFFFF);
   static const Color surface = Color(0xFFF5F5F5);
+  static const Color surfaceLight = Color(0xFFFAFAFA);
   static const Color card = Color(0xFFFFFFFF);
 
   // Text Colors
   static const Color textPrimary = Color(0xFF212121);
   static const Color textSecondary = Color(0xFF757575);
+  static const Color textTertiary = Color(0xFF9E9E9E);
   static const Color textLight = Color(0xFFFFFFFF);
 
   // Status Colors
   static const Color success = Color(0xFF4CAF50);
+  static const Color successLight = Color(0xFFE8F5E9);
   static const Color warning = Color(0xFFFF9800);
+  static const Color warningLight = Color(0xFFFFF3E0);
   static const Color error = Color(0xFFF44336);
+  static const Color errorLight = Color(0xFFFFEBEE);
   static const Color info = Color(0xFF2196F3);
+  static const Color infoLight = Color(0xFFE3F2FD);
 
   // Verification Badge Colors
   static const Color verified = Color(0xFF4CAF50);
   static const Color unverified = Color(0xFF9E9E9E);
   static const Color pending = Color(0xFFFF9800);
+
+  // Gradient Colors
+  static const List<Color> primaryGradient = [
+    Color(0xFF1A237E),
+    Color(0xFF3949AB),
+  ];
+  
+  static const List<Color> secondaryGradient = [
+    Color(0xFF009688),
+    Color(0xFF4DB6AC),
+  ];
+  
+  static const List<Color> accentGradient = [
+    Color(0xFFFF9800),
+    Color(0xFFFFB74D),
+  ];
+
+  // Shadow Colors
+  static const Color shadowLight = Color(0x1A000000);
+  static const Color shadowMedium = Color(0x33000000);
+  static const Color shadowDark = Color(0x4D000000);
+}
+
+class AppGradients {
+  static const LinearGradient primary = LinearGradient(
+    colors: AppColors.primaryGradient,
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+  
+  static const LinearGradient secondary = LinearGradient(
+    colors: AppColors.secondaryGradient,
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+  
+  static const LinearGradient accent = LinearGradient(
+    colors: AppColors.accentGradient,
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+  
+  static const LinearGradient background = LinearGradient(
+    colors: [Color(0xFFFFFFFF), Color(0xFFF5F5F5)],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
+}
+
+class AppShadows {
+  static List<BoxShadow> get light => [
+    BoxShadow(
+      color: AppColors.shadowLight,
+      blurRadius: 8,
+      offset: const Offset(0, 2),
+    ),
+  ];
+  
+  static List<BoxShadow> get medium => [
+    BoxShadow(
+      color: AppColors.shadowMedium,
+      blurRadius: 16,
+      offset: const Offset(0, 4),
+    ),
+  ];
+  
+  static List<BoxShadow> get dark => [
+    BoxShadow(
+      color: AppColors.shadowDark,
+      blurRadius: 24,
+      offset: const Offset(0, 8),
+    ),
+  ];
+  
+  static List<BoxShadow> get card => [
+    BoxShadow(
+      color: AppColors.shadowLight,
+      blurRadius: 12,
+      offset: const Offset(0, 4),
+    ),
+  ];
 }
 
 class AppDimensions {
