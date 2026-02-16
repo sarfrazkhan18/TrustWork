@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/job_service.dart';
 import '../../../models/job_model.dart';
+import '../../../models/user_models.dart';
 import '../../auth/views/phone_auth_screen.dart';
 import 'job_card_widget.dart';
 import 'job_detail_screen.dart';
+import 'worker_profile_setup_screen.dart';
 
 class WorkerHomeScreen extends StatefulWidget {
   const WorkerHomeScreen({super.key});
@@ -23,6 +26,9 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
   bool _showUrgentOnly = false;
   List<JobModel> _jobs = [];
   bool _isLoading = true;
+  WorkerProfile? _workerProfile;
+  int _profileCompletion = 0;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   final List<String> _cities = [
     'All Cities',
@@ -54,6 +60,28 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
   void initState() {
     super.initState();
     _loadJobs();
+    _loadWorkerProfile();
+  }
+
+  Future<void> _loadWorkerProfile() async {
+    final currentUser = _authService.currentUser.value;
+    if (currentUser == null) return;
+    
+    try {
+      final doc = await _firestore
+          .collection('worker_profiles')
+          .doc(currentUser.uid)
+          .get();
+      
+      if (doc.exists && mounted) {
+        setState(() {
+          _workerProfile = WorkerProfile.fromMap(doc.data()!);
+          _profileCompletion = _workerProfile!.profileCompletion;
+        });
+      }
+    } catch (e) {
+      // Handle error
+    }
   }
 
   Future<void> _loadJobs() async {
@@ -129,6 +157,11 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
     return SafeArea(
       child: CustomScrollView(
         slivers: [
+          // Profile Completion Banner
+          if (_profileCompletion < 100)
+            SliverToBoxAdapter(
+              child: _buildProfileCompletionBanner(),
+            ),
           // App Bar
           SliverToBoxAdapter(
             child: Padding(
@@ -362,6 +395,100 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
         ),
       ],
     );
+  }
+
+  Widget _buildProfileCompletionBanner() {
+    return Container(
+      margin: const EdgeInsets.all(AppDimensions.paddingM),
+      padding: const EdgeInsets.all(AppDimensions.paddingM),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: _profileCompletion >= 75 
+              ? [AppColors.success, AppColors.secondary]
+              : [AppColors.warning, AppColors.accent],
+        ),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                _profileCompletion >= 75 ? Icons.check_circle : Icons.info_outline,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _profileCompletion >= 75 
+                      ? 'Profile Almost Complete!'
+                      : 'Complete Your Profile',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              Text(
+                '$_profileCompletion%',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Progress bar
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: _profileCompletion / 100,
+              backgroundColor: Colors.white.withValues(alpha: 0.3),
+              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+              minHeight: 8,
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Benefits
+          Text(
+            _getCompletionBenefits(),
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Complete button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Get.to(() => const WorkerProfileSetupScreen()),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: _profileCompletion >= 75 ? AppColors.success : AppColors.warning,
+              ),
+              child: Text(
+                _profileCompletion >= 75 ? 'Add More Details' : 'Complete Profile Now',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _getCompletionBenefits() {
+    if (_profileCompletion >= 75) {
+      return '✨ Add more skills or a bio to stand out to employers!';
+    } else if (_profileCompletion >= 50) {
+      return '🎯 Get verified badge to apply for more jobs!';
+    } else {
+      return '💼 Complete your profile to start getting job matches!';
+    }
   }
 
   Widget _buildJobsTab() {

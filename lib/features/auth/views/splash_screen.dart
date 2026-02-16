@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/storage_service.dart';
-import '../features/auth/views/phone_auth_screen.dart';
-import '../features/auth/views/role_selection_screen.dart';
-import '../features/employer/views/employer_home_screen.dart';
-import '../features/worker/views/worker_home_screen.dart';
+import 'phone_auth_screen.dart';
+import 'role_selection_screen.dart';
+import '../../employer/views/employer_home_screen.dart';
+import '../../worker/views/worker_home_screen.dart';
+import 'onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -55,6 +55,15 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _checkAuthAndNavigate() async {
     await Future.delayed(const Duration(seconds: 2));
+
+    // Check if onboarding is completed
+    final onboardingCompleted = StorageService.isOnboardingComplete();
+    
+    if (!onboardingCompleted) {
+      // Show onboarding first time users
+      Get.offAll(() => const OnboardingScreen());
+      return;
+    }
 
     final authService = Get.find<AuthService>();
 

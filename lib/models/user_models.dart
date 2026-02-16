@@ -261,7 +261,41 @@ class WorkerProfile {
   bool get isPhoneVerified => phoneVerifiedAt != null;
   bool get isCnicVerified => cnicVerifiedAt != null;
   bool get isPoliceCleared => policeCheckStatus == 'approved';
-  
+
+  /// Calculate profile completion percentage
+  int get profileCompletion {
+    int completed = 0;
+    int total = 8;
+    
+    // Basic info
+    if (fullName != null && fullName!.isNotEmpty) completed++;
+    if (cnicNumber != null && cnicNumber!.isNotEmpty) completed++;
+    if (dateOfBirth != null) completed++;
+    if (gender != null && gender!.isNotEmpty) completed++;
+    if (city.isNotEmpty) completed++;
+    if (area != null && area!.isNotEmpty) completed++;
+    if (skills.isNotEmpty) completed++;
+    if (bio != null && bio!.isNotEmpty) completed++;
+    
+    return ((completed / total) * 100).round();
+  }
+
+  /// Get missing fields for profile completion
+  List<String> get missingFields {
+    final missing = <String>[];
+    
+    if (fullName == null || fullName!.isEmpty) missing.add('Full Name');
+    if (cnicNumber == null || cnicNumber!.isEmpty) missing.add('CNIC Number');
+    if (dateOfBirth == null) missing.add('Date of Birth');
+    if (gender == null || gender!.isEmpty) missing.add('Gender');
+    if (city.isEmpty) missing.add('City');
+    if (area == null || area!.isEmpty) missing.add('Area');
+    if (skills.isEmpty) missing.add('Skills');
+    if (bio == null || bio!.isEmpty) missing.add('Bio');
+    
+    return missing;
+  }
+
   /// Trusted Badge Levels:
   /// - 'none': No verification
   /// - 'verified': Phone & CNIC verified

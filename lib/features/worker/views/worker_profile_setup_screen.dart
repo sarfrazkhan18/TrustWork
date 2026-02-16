@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/services/auth_service.dart';
 import '../../employer/views/employer_home_screen.dart';
 
 class WorkerProfileSetupScreen extends StatefulWidget {
